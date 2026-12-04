@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2
+psycopg2-binary
+pydantic>=2
+pydantic-settings
+pyjwt
+redis
+httpx
+pytest

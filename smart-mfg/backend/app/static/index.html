@@ -1,0 +1,57 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Manufacturing ERP + MES</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial;background:#f1f5f9;color:#0f172a}
+#login{max-width:340px;margin:12vh auto;background:#fff;padding:28px;border-radius:10px;box-shadow:0 2px 12px #0001}
+input,select,button{padding:9px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px}
+button{background:#2563eb;color:#fff;border:0;cursor:pointer}button:hover{background:#1d4ed8}
+#app{display:none;height:100vh}#side{width:230px;background:#0f172a;color:#cbd5e1;padding:14px;overflow:auto;float:left;height:100%}
+#side h3{color:#fff;margin:4px 0 14px;font-size:15px}#side a{display:block;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px}
+#side a.on,#side a:hover{background:#1e3a8a;color:#fff}#side .soon{opacity:.45;cursor:default}#side small{display:block;margin:12px 10px 4px;color:#64748b;text-transform:uppercase;font-size:11px}
+#main{margin-left:230px;padding:22px;height:100%;overflow:auto}
+.cards{display:flex;gap:14px;flex-wrap:wrap}.card{background:#fff;padding:16px 20px;border-radius:10px;min-width:170px;box-shadow:0 1px 6px #0001}
+.card b{display:block;font-size:26px;color:#2563eb}table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #e2e8f0;font-size:14px}th{background:#e2e8f0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.err{color:#b91c1c;margin:8px 0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+</style></head><body>
+<div id="login"><h2>Smart Mfg ERP + MES</h2><p style="color:#64748b;font-size:13px">ABC Automotive Components · Pune Plant</p>
+<input id="u" placeholder="Username" value="admin" style="width:100%;margin-bottom:10px">
+<input id="p" type="password" placeholder="Password" value="Demo@1234" style="width:100%;margin-bottom:10px">
+<button onclick="login()" style="width:100%">Sign in</button><div id="le" class="err"></div></div>
+<div id="app"><div id="side"><h3>🏭 Smart Mfg</h3>
+<a id="n-dash" onclick="show('dash')">Dashboard</a>
+<small>ERP</small><a id="n-inv" onclick="show('inv')">Inventory (Items)</a>
+<a class="soon">Purchasing · planned</a><a class="soon">Sales · planned</a><a class="soon">Manufacturing · planned</a><a class="soon">Quality · planned</a>
+<small>MES</small><a class="soon">Production · planned</a>
+<small>AI Agents</small><a class="soon">Agents · planned</a>
+<small>System</small><a id="n-aud" onclick="show('aud')">Audit Logs</a><a onclick="logout()">Sign out</a></div>
+<div id="main"></div></div>
+<script>
+let T=localStorage.getItem('t'),ME=null;const A='/api/v1';
+async function api(p,o={}){const r=await fetch(A+p,{...o,headers:{'Content-Type':'application/json',...(T?{Authorization:'Bearer '+T}:{})}});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:JSON.stringify(d.detail||r.status));return d}
+async function login(){try{const d=await api('/auth/login',{method:'POST',body:JSON.stringify({username:u.value,password:p.value})});T=d.access_token;localStorage.setItem('t',T);start()}catch(e){le.textContent=e.message}}
+function logout(){localStorage.removeItem('t');location.reload()}
+async function start(){try{ME=await api('/auth/me')}catch{return}login_.style.display='none';app.style.display='block';show('dash')}
+const login_=document.getElementById('login'),app=document.getElementById('app'),main=document.getElementById('main');
+function can(m,a){return (ME.permissions[m]||[]).includes(a)}
+function show(v){['dash','inv','aud'].forEach(k=>document.getElementById('n-'+k).classList.toggle('on',k===v));({dash,inv,aud})[v]()}
+async function dash(){let it=[];try{it=await api('/items?limit=200')}catch{}
+ const by=t=>it.filter(i=>i.item_type===t).length;
+ main.innerHTML=`<div class="top"><h2>Dashboard</h2><span>${ME.full_name} · <b>${ME.role}</b></span></div>
+ <div class="cards"><div class="card">Total items<b>${it.length}</b></div><div class="card">Raw materials<b>${by('RAW')}</b></div>
+ <div class="card">Finished goods<b>${by('FG')}</b></div><div class="card">Lot-controlled<b>${it.filter(i=>i.lot_controlled).length}</b></div></div>
+ <p style="color:#64748b;margin-top:22px">Live data from the database. Production, quality, finance and AI dashboards are planned modules, not built yet.</p>`}
+async function inv(){main.innerHTML='<div class="top"><h2>Inventory · Item Master</h2></div><div id="msg"></div>';
+ if(can('inventory','create'))main.innerHTML+=`<div class="row"><input id="c" placeholder="Code"><input id="d" placeholder="Description" style="width:220px">
+ <select id="t"><option>RAW</option><option>WIP</option><option>FG</option><option>SPARE</option></select><input id="o" placeholder="UoM" value="EA" style="width:70px"><button onclick="add()">Add item</button></div>`;
+ try{const it=await api('/items?limit=200');main.innerHTML+='<table><tr><th>Code</th><th>Description</th><th>Type</th><th>UoM</th><th>Lot</th></tr>'+
+ it.map(i=>`<tr><td>${i.code}</td><td>${i.description}</td><td>${i.item_type}</td><td>${i.uom}</td><td>${i.lot_controlled?'Yes':'No'}</td></tr>`).join('')+'</table>'}
+ catch(e){main.innerHTML+=`<div class="err">${e.message}</div>`}}
+async function add(){try{await api('/items',{method:'POST',body:JSON.stringify({code:c.value,description:d.value,item_type:t.value,uom:o.value})});inv()}catch(e){document.getElementById('msg').innerHTML=`<div class="err">${e.message}</div>`}}
+async function aud(){main.innerHTML='<div class="top"><h2>Audit Logs</h2></div>';
+ try{const r=await api('/audit-logs');main.innerHTML+='<table><tr><th>#</th><th>Time</th><th>User</th><th>Action</th><th>Entity</th></tr>'+
+ r.map(x=>`<tr><td>${x.id}</td><td>${x.at.slice(0,19).replace('T',' ')}</td><td>${x.user_id}</td><td>${x.action}</td><td>${x.entity} ${x.entity_id||''}</td></tr>`).join('')+'</table>'}
+ catch(e){main.innerHTML+=`<div class="err">${e.message}</div>`}}
+if(T)start();
+</script></body></html>
